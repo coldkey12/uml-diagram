@@ -1,0 +1,754 @@
+@startuml UniversitySystemDetailed
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+' ============================================================
+' ENUMERATIONS
+' ============================================================
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum LessonType {
+  LECTURE
+  PRACTICE
+}
+
+enum TeacherTitle {
+  TUTOR
+  LECTURER
+  SENIOR_LECTURER
+  ASSOC_PROFESSOR
+  PROFESSOR
+  + isAlwaysResearcher(): boolean
+}
+
+enum ManagerType {
+  OR_MANAGER
+  DEPARTMENT
+  DEAN
+  RECTOR
+}
+
+enum Letter {
+  A
+  B
+  C
+  D
+  F
+  + fromScore(score: double): Letter
+  + getGpaPoints(): double
+}
+
+enum Major {
+  COMPUTER_SCIENCE
+  MATHEMATICS
+  PHYSICS
+  ECONOMICS
+  LINGUISTICS
+}
+
+enum Semester {
+  FALL
+  SPRING
+  SUMMER
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NewsCategory {
+  ACADEMIC
+  RESEARCH
+  EVENT
+  GENERAL
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  TEACHER
+  STUDENT
+}
+
+enum ActionType {
+  LOGIN
+  LOGOUT
+  CREATE
+  UPDATE
+  DELETE
+  REGISTER
+  MARK_PUT
+  PAPER_ADD
+}
+
+' ============================================================
+' CUSTOM EXCEPTIONS
+' ============================================================
+class LowHIndexException {
+  - message: String
+  + LowHIndexException(msg: String)
+}
+
+class NotResearcherException {
+  - message: String
+  + NotResearcherException(msg: String)
+}
+
+class CreditLimitExceededException {
+  - message: String
+  + CreditLimitExceededException(msg: String)
+}
+
+class TooManyFailsException {
+  - message: String
+  + TooManyFailsException(msg: String)
+}
+
+class AuthenticationException {
+  - message: String
+  + AuthenticationException(msg: String)
+}
+
+class CourseAlreadyRegisteredException {
+  - message: String
+  + CourseAlreadyRegisteredException(msg: String)
+}
+
+Exception <|-- LowHIndexException
+Exception <|-- NotResearcherException
+Exception <|-- CreditLimitExceededException
+Exception <|-- TooManyFailsException
+Exception <|-- AuthenticationException
+Exception <|-- CourseAlreadyRegisteredException
+
+' ============================================================
+' INTERFACES
+' ============================================================
+interface Serializable {
+}
+
+interface Researcher {
+  + addPaper(p: ResearchPaper): void
+  + joinProject(p: ResearchProject): void
+  + printPapers(c: Comparator<ResearchPaper>): void
+  + computeHIndex(): int
+}
+
+interface Observer {
+  + update(event: String, data: Object): void
+}
+
+interface Subject {
+  + attach(o: Observer): void
+  + detach(o: Observer): void
+  + notifyObservers(event: String, data: Object): void
+}
+
+interface ReportGenerator {
+  + generate(): String
+}
+
+' ============================================================
+' ABSTRACT USER
+' ============================================================
+abstract class User {
+  # id: String
+  # login: String
+  # passwordHash: String
+  # firstName: String
+  # lastName: String
+  # email: String
+  # birthDate: LocalDate
+  # role: Role
+  # inbox: List<Message>
+  + User(id: String, login: String, pwd: String, fn: String, ln: String)
+  + authenticate(pwd: String): boolean
+  + changePassword(oldPwd: String, newPwd: String): boolean
+  + sendMessage(to: User, text: String): void
+  + receiveMessage(m: Message): void
+  + {abstract} viewMenu(): void
+  + equals(o: Object): boolean
+  + hashCode(): int
+  + toString(): String
+  + compareTo(other: User): int
+}
+
+User ..|> Serializable
+User ..|> Comparable
+
+' ============================================================
+' ABSTRACT EMPLOYEE
+' ============================================================
+abstract class Employee {
+  # salary: double
+  # department: String
+  # hireDate: LocalDate
+  # pendingRequests: List<Request>
+  + Employee(id: String, login: String, pwd: String, fn: String, ln: String, salary: double)
+  + sendComplaint(text: String, to: Manager): void
+  + viewSalary(): double
+  + requestApproval(r: Request): void
+}
+
+User <|-- Employee
+
+' ============================================================
+' CONCRETE USER SUBCLASSES
+' ============================================================
+class Admin {
+  - accessLevel: int
+  - actionLog: List<LogEntry>
+  + Admin(id: String, login: String, pwd: String, fn: String, ln: String)
+  + addUser(u: User): void
+  + removeUser(id: String): boolean
+  + updateUser(u: User): boolean
+  + viewLogs(): List<LogEntry>
+  + viewLogsByUser(userId: String): List<LogEntry>
+  + viewLogsByAction(action: ActionType): List<LogEntry>
+  + resetPassword(userId: String, newPwd: String): void
+  + viewMenu(): void
+}
+
+class Manager {
+  - type: ManagerType
+  - managedCourses: List<Course>
+  - newsList: List<News>
+  + Manager(id: String, login: String, pwd: String, fn: String, ln: String, type: ManagerType)
+  + approveRegistration(s: Student, c: Course): void
+  + rejectRegistration(s: Student, c: Course, reason: String): void
+  + addCourseForRegistration(c: Course, major: Major, year: int): void
+  + assignCourseToTeacher(t: Teacher, c: Course): void
+  + generateAcademicReport(): Report
+  + generatePerformanceReport(major: Major): Report
+  + addNews(n: News): void
+  + removeNews(newsId: String): void
+  + editNews(newsId: String, newContent: String): void
+  + viewStudentsSortedByGPA(): List<Student>
+  + viewStudentsSortedAlphabetically(): List<Student>
+  + viewTeachersSortedByTitle(): List<Teacher>
+  + viewEmployeeRequests(): List<Request>
+  + approveRequest(r: Request): void
+  + rejectRequest(r: Request, reason: String): void
+  + viewMenu(): void
+}
+
+class Teacher {
+  - title: TeacherTitle
+  - courses: List<Course>
+  - rating: double
+  - ratingCount: int
+  - complaints: List<Complaint>
+  + Teacher(id: String, login: String, pwd: String, fn: String, ln: String, title: TeacherTitle)
+  + putMark(s: Student, c: Course, att1: double, att2: double, finalExam: double): void
+  + updateMark(s: Student, c: Course, att1: double, att2: double, finalExam: double): void
+  + viewCourses(): List<Course>
+  + viewStudents(): List<Student>
+  + viewStudentsOfCourse(c: Course): List<Student>
+  + viewStudentInfo(s: Student): String
+  + manageCourse(c: Course): void
+  + addLessonToCourse(c: Course, l: Lesson): void
+  + generateMarkReport(c: Course): Report
+  + receiveRating(score: double): void
+  + isProfessor(): boolean
+  + viewMenu(): void
+}
+
+class Student {
+  - yearOfStudy: int
+  - major: Major
+  - gpa: double
+  - totalCredits: int
+  - registeredCourses: List<Course>
+  - transcript: Transcript
+  - supervisor: Researcher
+  - failedCount: int
+  + Student(id: String, login: String, pwd: String, fn: String, ln: String, major: Major, year: int)
+  + registerForCourse(c: Course): void
+  + dropCourse(c: Course): void
+  + viewAvailableCourses(): List<Course>
+  + viewRegisteredCourses(): List<Course>
+  + viewTeacherInfo(c: Course): String
+  + viewMarks(): List<Mark>
+  + viewMarksByCourse(c: Course): Mark
+  + viewTranscript(): Transcript
+  + rateTeacher(t: Teacher, score: double): void
+  + assignSupervisor(r: Researcher): void
+  + canRegisterMore(credits: int): boolean
+  + computeGPA(): double
+  + incrementFailedCount(): void
+  + viewMenu(): void
+}
+
+Employee <|-- Admin
+Employee <|-- Manager
+Employee <|-- Teacher
+User <|-- Student
+
+' ============================================================
+' RESEARCHER CLASSES (dedicated subtypes)
+' ============================================================
+class TeacherResearcher {
+  - papers: List<ResearchPaper>
+  - projects: List<ResearchProject>
+  - hIndex: int
+  - researchField: String
+  + TeacherResearcher(id: String, login: String, pwd: String, fn: String, ln: String, title: TeacherTitle, field: String)
+  + addPaper(p: ResearchPaper): void
+  + joinProject(p: ResearchProject): void
+  + printPapers(c: Comparator<ResearchPaper>): void
+  + computeHIndex(): int
+  + getTotalCitations(): int
+}
+
+class StudentResearcher {
+  - papers: List<ResearchPaper>
+  - projects: List<ResearchProject>
+  - hIndex: int
+  - researchField: String
+  + StudentResearcher(id: String, login: String, pwd: String, fn: String, ln: String, major: Major, year: int, field: String)
+  + addPaper(p: ResearchPaper): void
+  + joinProject(p: ResearchProject): void
+  + printPapers(c: Comparator<ResearchPaper>): void
+  + computeHIndex(): int
+  + getTotalCitations(): int
+}
+
+class StandaloneResearcher {
+  - papers: List<ResearchPaper>
+  - projects: List<ResearchProject>
+  - hIndex: int
+  - researchField: String
+  + StandaloneResearcher(id: String, login: String, pwd: String, fn: String, ln: String, field: String)
+  + addPaper(p: ResearchPaper): void
+  + joinProject(p: ResearchProject): void
+  + printPapers(c: Comparator<ResearchPaper>): void
+  + computeHIndex(): int
+  + getTotalCitations(): int
+  + viewMenu(): void
+}
+
+Teacher <|-- TeacherResearcher
+Student <|-- StudentResearcher
+Employee <|-- StandaloneResearcher
+
+TeacherResearcher ..|> Researcher
+StudentResearcher ..|> Researcher
+StandaloneResearcher ..|> Researcher
+
+' ============================================================
+' RESEARCH CLASSES
+' ============================================================
+class ResearchPaper {
+  - paperId: String
+  - title: String
+  - authors: List<Researcher>
+  - journal: String
+  - pages: int
+  - citations: int
+  - doi: String
+  - publishedDate: LocalDate
+  - abstract_: String
+  + ResearchPaper(title: String, journal: String, pages: int, doi: String, date: LocalDate)
+  + addAuthor(r: Researcher): void
+  + addCitation(): void
+  + getLength(): int
+  + equals(o: Object): boolean
+  + hashCode(): int
+  + toString(): String
+}
+
+class ResearchProject {
+  - projectId: String
+  - topic: String
+  - participants: List<Researcher>
+  - papers: List<ResearchPaper>
+  - startDate: LocalDate
+  - endDate: LocalDate
+  - budget: double
+  + ResearchProject(topic: String, startDate: LocalDate)
+  + addParticipant(u: User): void
+  + removeParticipant(r: Researcher): void
+  + addPaper(p: ResearchPaper): void
+  + equals(o: Object): boolean
+  + hashCode(): int
+  + toString(): String
+}
+
+ResearchPaper ..|> Serializable
+ResearchProject ..|> Serializable
+
+' ============================================================
+' PAPER COMPARATORS (STRATEGY PATTERN)
+' ============================================================
+class PaperByDateComparator {
+  + compare(a: ResearchPaper, b: ResearchPaper): int
+}
+
+class PaperByCitationsComparator {
+  + compare(a: ResearchPaper, b: ResearchPaper): int
+}
+
+class PaperByLengthComparator {
+  + compare(a: ResearchPaper, b: ResearchPaper): int
+}
+
+Comparator <|.. PaperByDateComparator
+Comparator <|.. PaperByCitationsComparator
+Comparator <|.. PaperByLengthComparator
+
+' ============================================================
+' ACADEMIC MODEL
+' ============================================================
+class Course {
+  - code: String
+  - name: String
+  - credits: int
+  - major: Major
+  - yearOfStudy: int
+  - semester: Semester
+  - instructors: List<Teacher>
+  - students: List<Student>
+  - schedule: List<Lesson>
+  - maxCapacity: int
+  + Course(code: String, name: String, credits: int, major: Major, year: int)
+  + addInstructor(t: Teacher): void
+  + removeInstructor(t: Teacher): void
+  + enrollStudent(s: Student): void
+  + dropStudent(s: Student): void
+  + addLesson(l: Lesson): void
+  + hasCapacity(): boolean
+  + equals(o: Object): boolean
+  + hashCode(): int
+  + toString(): String
+  + compareTo(other: Course): int
+}
+
+class Mark {
+  - markId: String
+  - student: Student
+  - course: Course
+  - firstAtt: double
+  - secondAtt: double
+  - finalExam: double
+  - attestedBy: Teacher
+  - dateAssigned: LocalDate
+  + Mark(s: Student, c: Course, att1: double, att2: double, finalExam: double, t: Teacher)
+  + getTotal(): double
+  + getLetterGrade(): Letter
+  + isFailed(): boolean
+  + equals(o: Object): boolean
+  + hashCode(): int
+  + toString(): String
+}
+
+class Lesson {
+  - lessonId: String
+  - type: LessonType
+  - course: Course
+  - instructor: Teacher
+  - room: String
+  - dayOfWeek: DayOfWeek
+  - startTime: LocalTime
+  - endTime: LocalTime
+  - attendees: List<Student>
+  + Lesson(type: LessonType, c: Course, t: Teacher, room: String, day: DayOfWeek, start: LocalTime, end: LocalTime)
+  + isLecture(): boolean
+  + getDurationMinutes(): int
+  + markAttendance(s: Student): void
+  + removeAttendance(s: Student): void
+  + getAttendees(): List<Student>
+  + getRegisteredStudents(): List<Student>
+  + conflictsWith(other: Lesson): boolean
+  + equals(o: Object): boolean
+  + hashCode(): int
+  + toString(): String
+}
+
+class Transcript {
+  - student: Student
+  - marks: List<Mark>
+  - gpa: double
+  - totalCredits: int
+  + Transcript(s: Student)
+  + addMark(m: Mark): void
+  + removeMark(m: Mark): void
+  + computeGPA(): double
+  + getFailedCount(): int
+  + getMarksByCourse(c: Course): Mark
+  + toString(): String
+}
+
+Course ..|> Serializable
+Course ..|> Comparable
+Mark ..|> Serializable
+Lesson ..|> Serializable
+Transcript ..|> Serializable
+
+' ============================================================
+' SUPPORTING CLASSES
+' ============================================================
+class Message {
+  - messageId: String
+  - from: User
+  - to: User
+  - content: String
+  - timestamp: LocalDateTime
+  - read: Boolean
+  + Message(from: User, to: User, content: String)
+  + markAsRead(): void
+  + toString(): String
+}
+
+class Complaint {
+  - complaintId: String
+  - from: Employee
+  - to: Manager
+  - content: String
+  - timestamp: LocalDateTime
+  - status: RequestStatus
+  + Complaint(from: Employee, to: Manager, content: String)
+  + toString(): String
+}
+
+class Request {
+  - requestId: String
+  - fromEmployee: Employee
+  - content: String
+  - timestamp: LocalDateTime
+  - status: RequestStatus
+  - approver: Manager
+  + Request(from: Employee, content: String)
+  + approve(by: Manager): void
+  + reject(by: Manager, reason: String): void
+  + toString(): String
+}
+
+class News {
+  - newsId: String
+  - title: String
+  - content: String
+  - category: NewsCategory
+  - author: Manager
+  - datePosted: LocalDateTime
+  + News(title: String, content: String, category: NewsCategory, author: Manager)
+  + edit(newContent: String): void
+  + toString(): String
+}
+
+class Report {
+  - reportId: String
+  - title: String
+  - content: String
+  - generatedBy: User
+  - generatedAt: LocalDateTime
+  + Report(title: String, content: String, by: User)
+  + export(): String
+  + toString(): String
+}
+
+Report ..|> ReportGenerator
+
+class LogEntry {
+  - logId: String
+  - userId: String
+  - action: ActionType
+  - description: String
+  - timestamp: LocalDateTime
+  + LogEntry(userId: String, action: ActionType, description: String)
+  + toString(): String
+}
+
+Message ..|> Serializable
+Complaint ..|> Serializable
+Request ..|> Serializable
+News ..|> Serializable
+Report ..|> Serializable
+LogEntry ..|> Serializable
+
+' ============================================================
+' REPORT GENERATORS
+' ============================================================
+class MarkStatisticsReport {
+  - course: Course
+  + MarkStatisticsReport(c: Course)
+  + generate(): String
+  + getAverageMark(): double
+  + getPassRate(): double
+}
+
+class StudentPerformanceReport {
+  - students: List<Student>
+  + StudentPerformanceReport(students: List<Student>)
+  + generate(): String
+}
+
+class ResearchReport {
+  - researchers: List<Researcher>
+  + ResearchReport(researchers: List<Researcher>)
+  + generate(): String
+}
+
+MarkStatisticsReport ..|> ReportGenerator
+StudentPerformanceReport ..|> ReportGenerator
+ResearchReport ..|> ReportGenerator
+
+' ============================================================
+' USER FACTORY (FACTORY PATTERN)
+' ============================================================
+class UserFactory {
+  + {static} createUser(role: Role, id: String, login: String, pwd: String, fn: String, ln: String, extra: Object): User
+  + {static} createStudent(id: String, login: String, pwd: String, fn: String, ln: String, major: Major, year: int): Student
+  + {static} createTeacher(id: String, login: String, pwd: String, fn: String, ln: String, title: TeacherTitle): Teacher
+  + {static} createManager(id: String, login: String, pwd: String, fn: String, ln: String, type: ManagerType): Manager
+  + {static} createAdmin(id: String, login: String, pwd: String, fn: String, ln: String): Admin
+  + {static} createTeacherResearcher(id: String, login: String, pwd: String, fn: String, ln: String, title: TeacherTitle, field: String): TeacherResearcher
+  + {static} createStudentResearcher(id: String, login: String, pwd: String, fn: String, ln: String, major: Major, year: int, field: String): StudentResearcher
+}
+
+' ============================================================
+' NEWS CENTER (OBSERVER PATTERN)
+' ============================================================
+class NewsCenter {
+  - subscribers: List<Observer>
+  - newsList: List<News>
+  + attach(o: Observer): void
+  + detach(o: Observer): void
+  + notifyObservers(event: String, data: Object): void
+  + publishNews(n: News): void
+}
+
+NewsCenter ..|> Subject
+
+' ============================================================
+' AUTHENTICATION SERVICE
+' ============================================================
+class AuthenticationService {
+  - {static} instance: AuthenticationService
+  - loggedInUsers: Map<String, User>
+  - AuthenticationService()
+  + {static} getInstance(): AuthenticationService
+  + login(login: String, pwd: String): User
+  + logout(userId: String): void
+  + isLoggedIn(userId: String): boolean
+  + hashPassword(pwd: String): String
+  + verifyPassword(pwd: String, hash: String): boolean
+}
+
+' ============================================================
+' UNIVERSITY SYSTEM (SINGLETON PATTERN)
+' ============================================================
+class UniversitySystem {
+  - {static} instance: UniversitySystem
+  - users: List<User>
+  - courses: List<Course>
+  - projects: List<ResearchProject>
+  - allPapers: List<ResearchPaper>
+  - newsCenter: NewsCenter
+  - authService: AuthenticationService
+  - dataStorage: DataStorage
+  - actionLog: List<LogEntry>
+  - UniversitySystem()
+  + {static} getInstance(): UniversitySystem
+  + login(login: String, pwd: String): User
+  + logout(u: User): void
+  + registerForCourse(s: Student, c: Course): void
+  + addUser(u: User): void
+  + removeUser(userId: String): boolean
+  + findUserById(id: String): User
+  + findUserByLogin(login: String): User
+  + findCourseByCode(code: String): Course
+  + printAllPapers(c: Comparator<ResearchPaper>): void
+  + getTopCitedResearcherOfSchool(dept: String): Researcher
+  + getTopCitedResearcherOfYear(year: int): Researcher
+  + logAction(userId: String, action: ActionType, desc: String): void
+  + save(): void
+  + load(): void
+}
+
+UniversitySystem *-- NewsCenter
+UniversitySystem *-- AuthenticationService
+UniversitySystem *-- DataStorage
+
+' ============================================================
+' DATA STORAGE
+' ============================================================
+class DataStorage {
+  - {static} USERS_FILE: String
+  - {static} COURSES_FILE: String
+  - {static} PROJECTS_FILE: String
+  - {static} LOGS_FILE: String
+  + saveUsers(users: List<User>): void
+  + loadUsers(): List<User>
+  + saveCourses(courses: List<Course>): void
+  + loadCourses(): List<Course>
+  + saveProjects(projects: List<ResearchProject>): void
+  + loadProjects(): List<ResearchProject>
+  + writeLog(e: LogEntry): void
+  + readLogs(): List<LogEntry>
+  + serializeObject(o: Object, path: String): void
+  + deserializeObject(path: String): Object
+}
+
+' ============================================================
+' MAIN / DEMO
+' ============================================================
+class Main {
+  + {static} main(args: String[]): void
+  + {static} showLoginMenu(): User
+  + {static} runAdminSession(a: Admin): void
+  + {static} runManagerSession(m: Manager): void
+  + {static} runTeacherSession(t: Teacher): void
+  + {static} runStudentSession(s: Student): void
+}
+
+' ============================================================
+' KEY ASSOCIATIONS
+' ============================================================
+UniversitySystem "1" *-- "0..*" User : manages
+UniversitySystem "1" *-- "0..*" Course : offers
+UniversitySystem "1" *-- "0..*" ResearchProject : hosts
+
+Course "0..*" o-- "1..*" Teacher : taught by
+Course "0..*" o-- "0..*" Student : enrolled
+Course "1" *-- "0..*" Lesson : scheduled
+Course "1" -- "0..*" Mark : has
+
+Lesson "0..*" o-- "0..*" Student : attended by
+
+Student "1" *-- "1" Transcript : owns
+Student "0..*" --> "0..1" Researcher : supervised by
+Transcript "1" *-- "0..*" Mark : contains
+
+Researcher "1..*" o-- "0..*" ResearchPaper : writes
+ResearchProject "1" *-- "0..*" ResearchPaper : produces
+ResearchProject "0..*" o-- "1..*" Researcher : involves
+
+User "1" *-- "0..*" Message : receives
+Manager "1" *-- "0..*" News : publishes
+Employee "1" --> "0..*" Complaint : files
+
+Student ..> LowHIndexException : <<throws>>
+Student ..> CreditLimitExceededException : <<throws>>
+Student ..> TooManyFailsException : <<throws>>
+Student ..> CourseAlreadyRegisteredException : <<throws>>
+ResearchProject ..> NotResearcherException : <<throws>>
+AuthenticationService ..> AuthenticationException : <<throws>>
+
+Mark ..> Letter : uses
+Lesson ..> LessonType : uses
+Lesson ..> DayOfWeek : uses
+Teacher ..> TeacherTitle : uses
+Manager ..> ManagerType : uses
+
+@enduml
